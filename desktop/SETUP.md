@@ -13,7 +13,7 @@ copy desktop\config\config.toml "$env:APPDATA\herdr\config.toml"    # Windows
 # cp desktop/config/config.toml ~/.config/herdr/config.toml         # macOS/Linux
 
 # 3. Reconnect known remote machines (needs an interactive terminal)
-herdr machine add digitalisasidev@10.14.20.76
+herdr machine add <user>@<host>   # see private notes for the real target
 ```
 
 `desktop/config/config.toml` in this repo is the source of truth — edit it there, then re-copy, rather than editing the live file out of band.
@@ -98,11 +98,7 @@ Supports Linux/macOS/Windows clients → Linux/macOS/Windows servers. Herdr offe
 
 Useful commands: `herdr machine list`, `herdr machine status` (non-interactive reachability check), `herdr machine reconnect <name>` (needs a real interactive terminal), `herdr machine remove/rename/enable/disable <name>`.
 
-**Connected machines:**
-
-| Name | Host | SSH target | Status |
-|---|---|---|---|
-| `10.14.20.76` | 10.14.20.76 | `digitalisasidev@10.14.20.76` | enabled, reachable |
+**Connected machines:** see `desktop/config/machines.local.md` (git-ignored, not pushed — contains real hosts/creds).
 
 ## Env vars
 
