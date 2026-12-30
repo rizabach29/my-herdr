@@ -1,0 +1,13 @@
+--- /dev/fd/63	2026-12-30 13:59:37.000000000 +0700
++++ /dev/fd/62	2026-12-30 13:59:37.000000000 +0700
+@@ -48,7 +48,9 @@
+     files = {p: b for p, b in files.items() if not p.startswith(os.path.join(rani, "data") + os.sep)}
+     files.update(tree(os.path.join(HERE, "herdr", "mods", "rani"), os.path.join(home, "mods", "rani")))
+     files[os.path.join(home, "mods", "rani", "local.js")] = f"// Written by install.py: Rani's folder on this computer.\nexport const ROOT = {json.dumps(rani, ensure_ascii=False)};\n".encode()
+-    script = lambda name: f"python3 -I {shlex.quote(os.path.join(rani, 'scripts', name))}"
++    # ponytail: upstream hardcodes "python3", absent on this Windows install (only "python" on PATH).
++    # sys.executable is the interpreter already running this script -- correct on any platform.
++    script = lambda name: f"{shlex.quote(sys.executable)} -I {shlex.quote(os.path.join(rani, 'scripts', name))}"
+     hook = lambda command, seconds, **match: [{**match, "hooks": [{"type": "command", "command": command, "timeout": seconds}]}]
+     # Only exit code 2 blocks a call, so any failure to start the guard is turned into one.
+     guard = hook(script("guard.py") + " || exit 2", 30, matcher="Bash|Monitor|PowerShell|mcp__.*")

@@ -1,6 +1,6 @@
 # Coordinator + Worker Pattern (from "Programmer Wajib Punya AI Agent Harness")
 
-Reference notes only — nothing here is installed. Source: [Programmer Zaman Now video](https://www.youtube.com/watch?v=4SwP4-2CL54), reconstructed from two independent community reimplementations (no official Herdr feature covers this):
+Source: [Programmer Zaman Now video](https://www.youtube.com/watch?v=4SwP4-2CL54), reconstructed from two independent community reimplementations (no official Herdr feature covers this):
 
 - [egagofur/herdr-pzn-template](https://github.com/egagofur/herdr-pzn-template) — full system, coordinator named "Rani"
 - [ahmadrio/herdr-pzn-theme-bosun-kapal](https://github.com/ahmadrio/herdr-pzn-theme-bosun-kapal) — theme/layout only, lighter
@@ -26,24 +26,54 @@ Herdr's stock UI (`tabs`, `sidebar`, `spaces`, etc. — see [`MODS_AND_PLUGINS.m
 
 None of this is a single `config.toml` toggle — it's the same mod+plugin system documented in `MODS_AND_PLUGINS.md`, just a much larger custom mod than anything bundled.
 
-## Implemented: worker-per-worktree (native, no plugin)
+## Native alternative: worker-per-worktree without any mod
 
-Turns out `herdr worktree` is already a built-in CLI, verified working:
+`herdr worktree` is a built-in CLI, verified working, if you want the worktree-per-task mechanic without any of the UI below:
 
 ```
 herdr worktree create --cwd <repo-path> --branch <name> --label <name> --trust-repository
-```
-
-What it actually does (observed): checks out a linked worktree at `~/.herdr/worktrees/<repo-name>/<branch-name>/` (not next to the repo), creates a new **workspace** (Herdr's tab group) with that path as its cwd, opens one terminal pane there already focused on it, and labels the workspace/sidebar entry with `--label`. That workspace gets its own numeric ID (`--workspace <id>` to target it later).
-
-Cleanup:
-
-```
 herdr worktree remove --workspace <id> --trust-repository
 ```
 
-So "start a worker" from the video, reduced to what's actually needed: run that one command per task, in a new tab if you want the coordinator free, or straight from the coordinator's own pane. No custom mod, no plugin, no third-party installer — this is why rung 2 of the ladder ("native platform feature covers it?") was right to check before building anything.
+Checks out a linked worktree at `~/.herdr/worktrees/<repo-name>/<branch-name>/`, opens it as its own workspace/tab, labeled. No custom mod, no plugin, no third-party installer — rung 2 of the ladder ("native platform feature covers it?") covers the mechanical part on its own.
 
-**Not implemented (skipped, no native equivalent):** Inbox, Kanban board, idle-worker detection, cost tracking, PR/Issue read-only panel. These would need the custom mod/plugin layer described above. Add if plain tabs + sidebar status (already covered in `SETUP.md`) prove too manual in practice.
+## Installed: Rani template (egagofur/herdr-pzn-template)
 
-**Not implemented (skipped, redundant):** the "permission-guard" for push/PR/deploy. Claude Code's own permission system already prompts before any Bash command (`git push`, `gh pr create`, etc.) unless explicitly allow-listed — building a separate guard script would duplicate that. Only worth adding if workers run under a different agent/tool that lacks this.
+Went further and installed the full third-party template for the actual Inbox/Kanban/guard UI from the video. **This is unaudited third-party code** — reviewed enough to patch two Windows bugs, not a full security audit.
+
+**What it is:** one coordinator tab ("Rani") + N worker tabs, each worker in its own worktree, a board (Inbox/Kanban/PR-Issue panel), and a `guard.py` hook that intercepts `git push`/`gh`/deploy-ish commands and forces an explicit approval instead of letting the agent run them straight.
+
+**Installed with:**
+```
+git clone https://github.com/egagofur/herdr-pzn-template ~/herdr-pzn-template
+cd ~/herdr-pzn-template
+python install.py --repo-root "Z:\Project\Experiment" --github
+```
+Choices made: GitHub only (no GitLab — `glab` not installed), no `--statusline` (avoids clashing with the ponytail plugin's own unconfigured statusline), no Mattermost/Slack adapters (ClickUp was asked for but isn't a built-in adapter — would need a custom one under `rani/adapters/clickup/`, not built).
+
+**Lives outside this repo** (can't be committed, it's in your home dir): `~/rani/` (config + scripts) and `~/.config/herdr-app/mods/rani*` (5 mods) + `layouts/rani.json` + `themes/rani.json`.
+
+### Two Windows bugs found and patched
+
+Upstream is POSIX-only — untested on Windows. Both are one-file fixes, diffs saved in [`rani-windows-patches/`](rani-windows-patches/):
+
+1. **`~/rani/scripts/core.py`** — imports `fcntl` and calls `os.sysconf`, neither exists on Windows. Patched with a `msvcrt`/`ctypes` stdlib shim ([`core.py.diff`](rani-windows-patches/core.py.diff)).
+2. **`~/herdr-pzn-template/install.py`** — hardcodes `python3` as the interpreter when generating the `PreToolUse` hook command in `rani-settings.json`/`worker-settings.json`. This machine only has `python` on PATH, so the real guard hook would silently fail to start on every tool call. Patched to use `sys.executable` instead ([`install.py.diff`](rani-windows-patches/install.py.diff)) — correct on any platform, not Windows-specific.
+
+**Both patches get wiped by any future `python install.py` re-run** (it backs up and overwrites locally-modified managed files). Re-apply from the diffs above after every `git pull` + reinstall, until upstream adds Windows support.
+
+### Verification
+
+- `herdr-app check ~/.config/herdr-app/mods/rani` → passed.
+- `herdr-app do layout.switch '{"name":"rani"}'` → `{"ok": true}`, `herdr-app status` shows `"layout": "rani"`, `"errors": []`.
+- `python -I ~/rani/scripts/forge.py refresh` → pulled real GitHub PRs/issues (`{"prs": 4, "issues": 43, "errors": {}}`).
+- `python -I ~/rani/scripts/start.py` → opened the Rani coordinator tab.
+- **Guard hook**, tested manually (not via `install.py --doctor` — see below): piped a `PreToolUse`-shaped JSON payload for `git push origin main` into `guard.py` directly → `"permissionDecision": "ask"`, reason "push ke server git". Same for `git status` → passes through silently. Matches intended behavior exactly.
+
+**Known false negative:** `python install.py --doctor` reports `PERLU pengaman aksi keluar bekerja` (guard check failed) even after both patches. Its self-test hardcodes `/bin/sh` via native Windows Python `subprocess.run`, which can never resolve on this platform — that's a bug in the *test harness*, not the guard itself (verified above, manually, with the exact JSON shape and command Claude Code's hook system actually sends). Don't chase this further on Windows; trust the manual verification instead.
+
+### Using it
+
+In the Rani tab: `jalankan worker untuk project <nama repo>` ("run a worker for project X"). To see example data first without real workers: `python -I ~/rani/scripts/demo.py on` (and `off` to clear it). Full command reference in `AGENTS.md`/`README.md` at `~/herdr-pzn-template`.
+
+**Skipped, not installed:** Mattermost/Slack adapters, ClickUp (no built-in adapter), `--statusline` cost tracking, macOS notifications (platform doesn't apply on Windows anyway).

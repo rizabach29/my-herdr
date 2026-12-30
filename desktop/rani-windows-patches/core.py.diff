@@ -1,0 +1,65 @@
+--- /dev/fd/63	2026-12-30 13:59:37.000000000 +0700
++++ /dev/fd/62	2026-12-30 13:59:37.000000000 +0700
+@@ -1,5 +1,14 @@
+ """Shared helpers: config, locked JSON stores, Herdr access."""
+-import contextlib, datetime, fcntl, json, os, subprocess, tempfile, time
++import contextlib, datetime, json, os, subprocess, tempfile, time
++# ponytail: upstream (egagofur/herdr-pzn-template) is POSIX-only (fcntl, os.sysconf).
++# Local Windows shim via stdlib msvcrt/ctypes. `install.py` re-run overwrites this file
++# back to upstream (it backs up local edits) -- re-apply after every re-run until Windows
++# support lands upstream.
++try:
++    import fcntl
++except ImportError:
++    fcntl = None
++    import msvcrt
+ 
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ DATA = os.path.join(ROOT, "data")
+@@ -13,9 +22,26 @@
+          "programmer-gaji-umr": {"title": "Programmer Gaji UMR", "mcp": False, "poll": 15}}
+ 
+ 
++def _ram_gb():
++    if fcntl is not None:
++        try: return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30)
++        except (ValueError, OSError): return 0
++    try:
++        import ctypes
++        class _MemStatus(ctypes.Structure):
++            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong),
++                        ("total_phys", ctypes.c_ulonglong), ("avail_phys", ctypes.c_ulonglong),
++                        ("total_page", ctypes.c_ulonglong), ("avail_page", ctypes.c_ulonglong),
++                        ("total_virt", ctypes.c_ulonglong), ("avail_virt", ctypes.c_ulonglong),
++                        ("avail_ext", ctypes.c_ulonglong)]
++        m = _MemStatus(); m.length = ctypes.sizeof(_MemStatus)
++        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
++        return round(m.total_phys / 2**30)
++    except OSError: return 0
++
++
+ def laptop(name):
+-    try: gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30)
+-    except (ValueError, OSError): gb = 0  # unknown: stay light
++    gb = _ram_gb()  # unknown: stay light
+     if name not in MODES: name = "orang-have" if gb >= 15 else "programmer-gaji-umr"  # a 16 GB machine can report a little less
+     return {"id": name, "ram": gb, "workers": 3 if name != "orang-have" else 5 if gb < 30 else 10, **MODES[name]}
+ 
+@@ -96,9 +122,14 @@
+     """One holder per name across processes. Yields False when it is taken and wait is off."""
+     os.makedirs(DATA, exist_ok=True)
+     with open(path("." + name + ".lock"), "w") as f:
+-        try: fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+-        except BlockingIOError: yield False
+-        else: yield True
++        if fcntl is not None:
++            try: fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
++            except BlockingIOError: yield False
++            else: yield True
++        else:
++            try: msvcrt.locking(f.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
++            except OSError: yield False
++            else: yield True
+ 
+ 
+ def due(at, minutes):
