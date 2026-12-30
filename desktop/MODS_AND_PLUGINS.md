@@ -19,7 +19,8 @@ Not a config.toml setting — it's runtime app state, switched in-app:
 
 | Category | File | What it does |
 |---|---|---|
-| — | — | *(none yet — nothing custom installed)* |
+| see below | — | Linux desktop: 28 third-party mods (chat, git-panel, file-explorer, quick-actions, project-search, agent-usage, ...) — full list in [`linux/mods-list.txt`](linux/mods-list.txt). Source code is not stored here (about 54 MB, mixed licenses); copy them from a machine that has them with [`linux/sync-mods.sh`](linux/sync-mods.sh). |
+| tabs/ui | `mod-buttons`, `new-menu` | Custom buttons and "+" menu — stored in [`linux/config/mods/`](linux/config/mods/). |
 
 ## Plugins
 
