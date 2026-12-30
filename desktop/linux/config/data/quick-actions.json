@@ -1,0 +1,60 @@
+{
+  "actions": [
+    {
+      "id": "git",
+      "name": "Git (lazygit)",
+      "icon": "git-branch",
+      "source": "inline",
+      "script": "if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then\n  echo \"$PWD is not a git repository.\"\n  read -rp \"Press Enter to close.\"\n  exit 0\nfi\nexec lazygit",
+      "file": "",
+      "where": "tab",
+      "confirm": false,
+      "filter": "",
+      "pinned": true,
+      "shell": "bash",
+      "updatedAt": 1796974271137
+    },
+    {
+      "id": "docker",
+      "name": "Docker (lazydocker)",
+      "icon": "server",
+      "source": "inline",
+      "script": "if ! docker info >/dev/null 2>&1; then\n  echo \"Cannot reach Docker. If it was just installed, restart the computer.\"\n  read -rp \"Press Enter to close.\"\n  exit 0\nfi\nexec lazydocker",
+      "file": "",
+      "where": "tab",
+      "confirm": false,
+      "filter": "",
+      "pinned": true,
+      "shell": "bash",
+      "updatedAt": 1796974271137
+    },
+    {
+      "id": "browser",
+      "name": "Web browser",
+      "icon": "globe",
+      "source": "inline",
+      "script": "exec terminal-browser",
+      "file": "",
+      "where": "tab",
+      "confirm": false,
+      "filter": "",
+      "pinned": true,
+      "shell": "bash",
+      "updatedAt": 1796974271137
+    },
+    {
+      "id": "database",
+      "name": "Database (lazysql)",
+      "icon": "server",
+      "source": "inline",
+      "script": "exec lazysql",
+      "file": "",
+      "where": "tab",
+      "confirm": false,
+      "filter": "",
+      "pinned": true,
+      "shell": "bash",
+      "updatedAt": 1796979040328
+    }
+  ]
+}
