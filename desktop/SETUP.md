@@ -98,6 +98,17 @@ Supports Linux/macOS/Windows clients → Linux/macOS/Windows servers. Herdr offe
 
 Useful commands: `herdr machine list`, `herdr machine status` (non-interactive reachability check), `herdr machine reconnect <name>` (needs a real interactive terminal), `herdr machine remove/rename/enable/disable <name>`.
 
+## Git worktree workspaces (one tab per task/worker)
+
+```
+herdr worktree create --cwd <repo-path> --branch <name> --label <name> --trust-repository
+herdr worktree remove --workspace <id> --trust-repository
+```
+
+Checks out the branch under `~/.herdr/worktrees/<repo>/<branch>/` and opens it as its own workspace/tab, already focused there. See [`COORDINATOR_WORKER_PATTERN.md`](COORDINATOR_WORKER_PATTERN.md) for why this replaces a custom plugin.
+
+These CLI commands talk to the socket API and only work from a terminal pane **inside** Herdr (or wherever `herdr-core`'s session is reachable) — an external shell gets `server_not_running` even if the app is open.
+
 **Connected machines:** see `desktop/config/machines.local.md` (git-ignored, not pushed — contains real hosts/creds).
 
 ## Env vars

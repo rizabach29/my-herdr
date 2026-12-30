@@ -26,12 +26,24 @@ Herdr's stock UI (`tabs`, `sidebar`, `spaces`, etc. — see [`MODS_AND_PLUGINS.m
 
 None of this is a single `config.toml` toggle — it's the same mod+plugin system documented in `MODS_AND_PLUGINS.md`, just a much larger custom mod than anything bundled.
 
-## If building this later
+## Implemented: worker-per-worktree (native, no plugin)
 
-Smallest version that captures the idea, without adopting either full third-party repo:
+Turns out `herdr worktree` is already a built-in CLI, verified working:
 
-- `git worktree add ../work-<name> -b feature/<name>` per task instead of a shared checkout.
-- A tiny wrapper script workers call for push/PR/deploy that just prompts you (or posts to a Herdr toast/notification) before running the real command — the "guard" concept, minus Slack/Mattermost/Kanban.
-- Skip the custom theme/Kanban UI at first — plain Herdr tabs (one per worktree) already show per-agent status via the sidebar tokens in `SETUP.md`.
+```
+herdr worktree create --cwd <repo-path> --branch <name> --label <name> --trust-repository
+```
 
-Revisit the two repos above only if the plain-tabs version proves too manual.
+What it actually does (observed): checks out a linked worktree at `~/.herdr/worktrees/<repo-name>/<branch-name>/` (not next to the repo), creates a new **workspace** (Herdr's tab group) with that path as its cwd, opens one terminal pane there already focused on it, and labels the workspace/sidebar entry with `--label`. That workspace gets its own numeric ID (`--workspace <id>` to target it later).
+
+Cleanup:
+
+```
+herdr worktree remove --workspace <id> --trust-repository
+```
+
+So "start a worker" from the video, reduced to what's actually needed: run that one command per task, in a new tab if you want the coordinator free, or straight from the coordinator's own pane. No custom mod, no plugin, no third-party installer — this is why rung 2 of the ladder ("native platform feature covers it?") was right to check before building anything.
+
+**Not implemented (skipped, no native equivalent):** Inbox, Kanban board, idle-worker detection, cost tracking, PR/Issue read-only panel. These would need the custom mod/plugin layer described above. Add if plain tabs + sidebar status (already covered in `SETUP.md`) prove too manual in practice.
+
+**Not implemented (skipped, redundant):** the "permission-guard" for push/PR/deploy. Claude Code's own permission system already prompts before any Bash command (`git push`, `gh pr create`, etc.) unless explicitly allow-listed — building a separate guard script would duplicate that. Only worth adding if workers run under a different agent/tool that lacks this.
